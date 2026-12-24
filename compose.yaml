@@ -1,0 +1,15 @@
+services:
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    volumes:
+      - data:/data/db
+  publisher:
+    build: .
+    env_file: ${BOT_ENV_FILE:-.env}
+    environment:
+      DATABASE_URL: mongodb://mongo:27017
+    depends_on: [mongo]
+    restart: unless-stopped
+volumes:
+  data:
