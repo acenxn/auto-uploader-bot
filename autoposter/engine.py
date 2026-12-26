@@ -15,8 +15,8 @@ from wzgram.errors import FloodWait, MessageNotModified, RPCError
 from wzgram.types import InlineKeyboardButton as Button
 from wzgram.types import InlineKeyboardMarkup as Keys
 
-from releases import allowed, discover, identity, parse
-from settings import render, scoped
+from .releases import allowed, discover, identity, parse
+from .settings import render, scoped
 
 logger = logging.getLogger(__name__)
 HTML = enums.ParseMode.HTML
