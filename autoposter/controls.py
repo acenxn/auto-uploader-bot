@@ -8,9 +8,9 @@ from wzgram import enums
 from wzgram.types import InlineKeyboardButton as Button
 from wzgram.types import InlineKeyboardMarkup as Keys
 
-from engine import button
-from releases import extract, parse
-from settings import DEFAULTS, FIELDS, HELP, SCOPED, SECTIONS, validate, value
+from .engine import button
+from .releases import extract, parse
+from .settings import DEFAULTS, FIELDS, HELP, SCOPED, SECTIONS, validate, value
 
 
 def btn(text, data, style="PRIMARY"):

@@ -1,7 +1,4 @@
 *
 !requirements.txt
 !bot.py
-!controls.py
-!settings.py
-!engine.py
-!releases.py
+!autoposter/*.py

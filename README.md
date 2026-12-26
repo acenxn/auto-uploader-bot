@@ -2,6 +2,22 @@
 
 A single owner manages feeds, WZML-X submissions and Telegram poster channels. WZML-X runs separately and owns the download, media processing and upload. This service never stores video bytes locally. Run **one publisher replica** per database.
 
+## Repository layout
+
+Run commands from the repository root. With dependencies installed, a configured `.env` and MongoDB available, start the publisher with `python bot.py`.
+
+| Path | Purpose |
+| --- | --- |
+| `bot.py` | Entry point for local runs and Docker |
+| `autoposter/app.py` | Telegram clients, event handlers, background tasks and health endpoint |
+| `autoposter/controls.py` | Owner commands, menus and file delivery |
+| `autoposter/engine.py` | Job queue, dispatch, artwork and publishing |
+| `autoposter/releases.py` | Feed discovery, filename parsing and filtering |
+| `autoposter/settings.py` | Defaults, validation and template rendering |
+| `tests/` | Tests by feature, with shared setup in `conftest.py` |
+
+The root `requirements*.in` files list direct dependencies. Their generated `.txt` counterparts pin the runtime and development environments.
+
 ## Deploy
 
 1. Copy `.env.example` to `.env`. Set API_ID and API_HASH from my.telegram.org, BOT_TOKEN from BotFather, your numeric OWNER_ID, and a WZGram USER_SESSION for the account authorized to command WZML-X. Keep credentials private. Replace any credentials exposed in older archives.
@@ -15,8 +31,14 @@ To create a user session on a private computer with the dependencies installed, 
 import os
 from dotenv import load_dotenv
 from wzgram import Client
+
 load_dotenv()
-with Client("setup", api_id=int(os.environ["API_ID"]), api_hash=os.environ["API_HASH"], in_memory=True) as user:
+with Client(
+    "setup",
+    api_id=int(os.environ["API_ID"]),
+    api_hash=os.environ["API_HASH"],
+    in_memory=True,
+) as user:
     print(user.export_session_string())
 ```
 
