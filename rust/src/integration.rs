@@ -7,66 +7,91 @@ use std::sync::Mutex;
 #[tokio::test]
 #[ignore = "requires TEST_MONGO"]
 async fn pipeline() -> Result<()> {
-    let db = mongodb::Client::with_uri_str(env::var("TEST_MONGO")?).await?
-        .database(&format!("test_{}",token()));
+    let db = mongodb::Client::with_uri_str(env::var("TEST_MONGO")?)
+        .await?
+        .database(&format!("test_{}", token()));
     let calls = Arc::new(Mutex::new(Vec::new()));
     let log = calls.clone();
-    let api = Router::new().route("/botfixture/{method}",post(move |Path(method):Path<String>,Json(body):Json<Value>| {
-        let log = log.clone();
-        async move {
-            log.lock().unwrap().push((method,body));
-            Json(json!({"ok":true,"result":{"message_id":99}}))
-        }
-    }));
+    let api = Router::new().route(
+        "/botfixture/{method}",
+        post(move |Path(method): Path<String>, Json(body): Json<Value>| {
+            let log = log.clone();
+            async move {
+                log.lock().unwrap().push((method, body));
+                Json(json!({"ok":true,"result":{"message_id":99}}))
+            }
+        }),
+    );
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
-    let endpoint = format!("http://{}",listener.local_addr()?);
-    let server = tokio::spawn(async move { axum::serve(listener,api).await.unwrap(); });
-    let pool = SenderPool::new(Arc::new(MemorySession::default()),1);
+    let endpoint = format!("http://{}", listener.local_addr()?);
+    let server = tokio::spawn(async move {
+        axum::serve(listener, api).await.unwrap();
+    });
+    let pool = SenderPool::new(Arc::new(MemorySession::default()), 1);
     let app = App {
-        db:db.clone(),http:reqwest::Client::new(),user:Client::new(pool.handle),owner:42,
-        token:"fixture".into(),username:"fixture".into(),wake:Arc::new(Notify::new()),
-        endpoint:Some(endpoint), peers:Default::default(),
+        db: db.clone(),
+        http: reqwest::Client::new(),
+        user: Client::new(pool.handle),
+        owner: 42,
+        token: "fixture".into(),
+        username: "fixture".into(),
+        wake: Arc::new(Notify::new()),
+        endpoint: Some(endpoint),
+        peers: Default::default(),
     };
     let result = exercise(&app).await;
     db.drop().await?;
     server.abort();
     result?;
     let log = calls.lock().unwrap();
-    assert_eq!(log.iter().map(|x|x.0.as_str()).collect::<Vec<_>>(),
-        ["sendMessage","editMessageText","copyMessage"]);
-    assert_eq!(log.last().unwrap().1["chat_id"],55);
+    assert_eq!(
+        log.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(),
+        ["sendMessage", "editMessageText", "copyMessage"]
+    );
+    assert_eq!(log.last().unwrap().1["chat_id"], 55);
     Ok(())
 }
 
-async fn exercise(app:&App) -> Result<()> {
+async fn exercise(app: &App) -> Result<()> {
     app.init().await?;
-    app.set("global","dumps","-2").await?;
-    app.set("global","posters","-3").await?;
-    app.set("global","tmdb","false").await?;
-    app.set("global","paused","true").await?;
-    assert!(app.set("-2","backup","-2").await.is_err());
-    app.enqueue("interrupted",doc!{"kind":"release","state":"sending","name":"check"}).await?;
+    app.set("global", "dumps", "-2").await?;
+    app.set("global", "posters", "-3").await?;
+    app.set("global", "tmdb", "false").await?;
+    app.set("global", "paused", "true").await?;
+    assert!(app.set("-2", "backup", "-2").await.is_err());
+    app.enqueue(
+        "interrupted",
+        doc! {"kind":"release","state":"sending","name":"check"},
+    )
+    .await?;
     app.init().await?;
-    assert_eq!(app.col("jobs").count_documents(doc!{"state":"review"}).await?,1);
+    assert_eq!(
+        app.col("jobs")
+            .count_documents(doc! {"state":"review"})
+            .await?,
+        1
+    );
     let mut first = String::new();
-    for (n,q) in ["720p","1080p"].iter().enumerate() {
+    for (n, q) in ["720p", "1080p"].iter().enumerate() {
         let name = format!("River 2026 Tamil {q}.mkv");
-        let data = doc!{"name":&name,"chat":-2,"kind":"file","state":"ready","message":n as i32+1,
-            "size":"1 MiB","meta":bson::to_document(&Meta::parse(&name,""))?};
-        assert!(app.enqueue(q,data.clone()).await?);
-        assert!(!app.enqueue(q,data).await?);
-        if n==0 {
+        let data = doc! {"name":&name,"chat":-2,"kind":"file","state":"ready","message":n as i32+1,
+        "size":"1 MiB","meta":bson::to_document(&Meta::parse(&name,""))?};
+        assert!(app.enqueue(q, data.clone()).await?);
+        assert!(!app.enqueue(q, data).await?);
+        if n == 0 {
             assert!(!app.step().await?);
-            app.set("global","paused","false").await?;
+            app.set("global", "paused", "false").await?;
         }
         assert!(app.step().await?);
-        let j = app.col("jobs").find_one(doc!{"source":*q}).await?.unwrap();
-        assert_eq!(j.get_str("state")?,"published");
-        if n==0 { first=j.get_str("token")?.to_owned(); }
+        let j = app.col("jobs").find_one(doc! {"source":*q}).await?.unwrap();
+        assert_eq!(j.get_str("state")?, "published");
+        if n == 0 {
+            first = j.get_str("token")?.to_owned();
+        }
     }
-    assert_eq!(app.col("posts").count_documents(doc!{}).await?,1);
-    let post = app.col("posts").find_one(doc!{}).await?.unwrap();
-    assert_eq!(post.get_array("items")?.len(),2);
-    app.command(55,&format!("/start {first}")).await?;
+    assert_eq!(app.col("posts").count_documents(doc! {}).await?, 1);
+    let post = app.col("posts").find_one(doc! {}).await?.unwrap();
+    assert_eq!(post.get_array("items")?.len(), 2);
+    app.command(55, &format!("/start {first}")).await?;
     Ok(())
 }

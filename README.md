@@ -2,6 +2,10 @@
 
 A single owner manages feeds, WZML-X submissions and Telegram poster channels. WZML-X runs separately and owns the download, media processing and upload. This service never stores video bytes locally. Run **one publisher replica** per database.
 
+## Rust implementation
+
+See the [Rust publisher guide](rust/README.md) for setup, testing and migration. The Rust version has a separate Docker build, user session and Compose project. Use one publisher per bot token and database. The commands below apply to Python.
+
 ## Repository layout
 
 Run commands from the repository root. With dependencies installed, a configured `.env` and MongoDB available, start the publisher with `python bot.py`.

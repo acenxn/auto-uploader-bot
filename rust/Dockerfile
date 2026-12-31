@@ -1,9 +1,9 @@
 FROM rust:1-bookworm AS build
 WORKDIR /build
 RUN apt-get update && apt-get install -y --no-install-recommends clang pkg-config cmake && rm -rf /var/lib/apt/lists/*
-COPY Cargo.toml ./
+COPY Cargo.toml Cargo.lock ./
 COPY src ./src
-RUN cargo build --release --bin autoposter
+RUN cargo build --locked --release --bin autoposter
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/* \
