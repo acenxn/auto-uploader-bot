@@ -59,7 +59,59 @@ type PeerCache = std::collections::HashMap<i64, (PeerRef, std::time::Instant)>;
 #[derive(Clone, Default)]
 pub struct Peers(Arc<tokio::sync::Mutex<PeerCache>>);
 
+struct Upload<'a> {
+    chat: i64,
+    id: i64,
+    unique: &'a str,
+    name: &'a str,
+    caption: &'a str,
+    bytes: u64,
+}
+
 impl App {
+    pub async fn channel_post(&self, msg: &Value) -> Result<()> {
+        let Some(file) = msg.get("video").or_else(|| msg.get("document")) else {
+            return Ok(());
+        };
+        let chat = msg["chat"]["id"].as_i64().context("Missing chat")?;
+        if !self.config(0).await?.dumps.contains(&chat) {
+            return Ok(());
+        }
+        self.ingest(Upload {
+            chat,
+            id: msg["message_id"].as_i64().context("Missing message")?,
+            unique: file["file_unique_id"].as_str().context("Missing file ID")?,
+            name: file["file_name"].as_str().unwrap_or(""),
+            caption: msg["caption"].as_str().unwrap_or(""),
+            bytes: file["file_size"].as_u64().unwrap_or(0),
+        })
+        .await
+    }
+
+    async fn ingest(&self, media: Upload<'_>) -> Result<()> {
+        let name = if media.name.is_empty() {
+            media.caption.lines().next().unwrap_or("")
+        } else {
+            media.name
+        };
+        let lower = name.to_lowercase();
+        if [".torrent", ".jpg", ".png", ".srt", ".nfo"]
+            .iter()
+            .any(|e| lower.ends_with(e))
+        {
+            return Ok(());
+        }
+        let size = format!("{:.1} MiB", media.bytes as f64 / 1048576.0);
+        let data = doc! {
+            "kind": "file", "chat": media.chat, "message": media.id, "size": size,
+            "name": name, "meta": bson::to_document(&Meta::parse(name, media.caption))?,
+            "state": "ready",
+        };
+        let source = format!("{}/{}", media.chat, media.unique);
+        self.enqueue(&source, data).await?;
+        Ok(())
+    }
+
     pub async fn api(&self, method: &str, data: Value) -> Result<Value> {
         let base = "https://api.telegram.org";
         #[cfg(test)]
@@ -165,21 +217,15 @@ impl App {
             let Some(Media::Document(file)) = msg.media() else {
                 continue;
             };
-            let name = file
-                .name()
-                .filter(|v| !v.is_empty())
-                .unwrap_or_else(|| msg.text().lines().next().unwrap_or(""));
-            if [".torrent", ".jpg", ".png", ".srt", ".nfo"]
-                .iter()
-                .any(|e| name.to_lowercase().ends_with(e))
-            {
-                continue;
-            }
-            let size = format!("{:.1} MiB", file.size().unwrap_or(0) as f64 / 1048576.0);
-            let data = doc! {"kind":"file","chat":chat,"message":id,"size":size,
-            "name":name,"meta":bson::to_document(&Meta::parse(name,msg.text()))?,"state":"ready"};
-            self.enqueue(&format!("{chat}/{}", document_key(file.id())), data)
-                .await?;
+            let media = Upload {
+                chat,
+                id,
+                unique: &document_key(file.id()),
+                name: file.name().unwrap_or(""),
+                caption: msg.text(),
+                bytes: file.size().unwrap_or(0) as u64,
+            };
+            self.ingest(media).await?;
         }
         offsets
             .update_one(doc! {"_id":chat}, doc! {"$max":{"last":high}})

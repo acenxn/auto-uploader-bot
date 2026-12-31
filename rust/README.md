@@ -39,7 +39,7 @@ Send these commands in a private chat with the bot. Replace the example IDs with
 
 ## Differences and cutover
 
-The Rust bot uses the Telegram Bot API for bot operations and Grammers MTProto for the user account. Owner settings use commands and quick toggles. Dump ingestion polls history approximately every ten seconds, so a file deleted between scans can be missed. Bot API rate limits with retry delays are requeued. User-session errors that reach the worker go to review. Existing Python menu callbacks may need to be reopened.
+The Rust bot uses the Telegram Bot API for bot operations and Grammers MTProto for the user account. Owner settings use commands and quick toggles. The bot receives live channel posts and the user account checks history approximately every ten seconds to recover missed uploads. Bot API rate limits with retry delays are requeued. User-session errors that reach the worker go to review. Existing Python menu callbacks may need to be reopened.
 
 Keep only one publisher active per bot token and database. For migration, stop the Python worker, back up MongoDB, and first verify settings, existing file links, deduplication, queue states and grouped posters on a **copy** with isolated test destinations. The Rust implementation targets the Python collection names and keys. Full compatibility with production data needs verification. A live copy can contain ready jobs and source URLs, so disable dispatch and remove production routes before connecting a test bot. Never run a second publisher against a live database. To roll back, stop Rust, reconcile any sends since cutover and restart Python with its original session.
 

@@ -74,16 +74,20 @@ async fn exercise(app: &App) -> Result<()> {
     let mut first = String::new();
     for (n, q) in ["720p", "1080p"].iter().enumerate() {
         let name = format!("River 2026 Tamil {q}.mkv");
-        let data = doc! {"name":&name,"chat":-2,"kind":"file","state":"ready","message":n as i32+1,
-        "size":"1 MiB","meta":bson::to_document(&Meta::parse(&name,""))?};
-        assert!(app.enqueue(q, data.clone()).await?);
-        assert!(!app.enqueue(q, data).await?);
+        let update = json!({
+            "chat":{"id":-2},"message_id":n+1,
+            "video":{"file_name":name,"file_size":1048576,"file_unique_id":q}
+        });
+        app.channel_post(&update).await?;
+        app.channel_post(&update).await?;
+        let filter = doc! {"source":format!("-2/{q}")};
+        assert_eq!(app.col("jobs").count_documents(filter.clone()).await?, 1);
         if n == 0 {
             assert!(!app.step().await?);
             app.set("global", "paused", "false").await?;
         }
         assert!(app.step().await?);
-        let j = app.col("jobs").find_one(doc! {"source":*q}).await?.unwrap();
+        let j = app.col("jobs").find_one(filter).await?.unwrap();
         assert_eq!(j.get_str("state")?, "published");
         if n == 0 {
             first = j.get_str("token")?.to_owned();

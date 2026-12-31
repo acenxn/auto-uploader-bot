@@ -20,7 +20,7 @@ impl App {
                 .api(
                     "getUpdates",
                     json!({"offset":offset,"timeout":20,
-                "allowed_updates":["message","callback_query"]}),
+                "allowed_updates":["message","callback_query","channel_post"]}),
                 )
                 .await;
             let Ok(list) = result else {
@@ -33,6 +33,12 @@ impl App {
                     continue;
                 };
                 offset = id + 1;
+                if let Some(post) = update.get("channel_post") {
+                    if self.channel_post(post).await.is_err() {
+                        eprintln!("Channel update failed. History scan will retry.");
+                    }
+                    continue;
+                }
                 let q = &update["callback_query"];
                 let msg = if q.is_null() {
                     &update["message"]
