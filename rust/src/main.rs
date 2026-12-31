@@ -22,6 +22,7 @@ struct App {
     db: Database,
     http: reqwest::Client,
     user: grammers_client::Client,
+    peers: telegram::Peers,
     owner: i64,
     #[cfg(test)]
     endpoint: Option<String>,
@@ -137,6 +138,7 @@ async fn main() -> Result<()> {
         db: mongo.database(&env::var("DATABASE_NAME").unwrap_or_else(|_| "autoposter".into())),
         http: reqwest::Client::builder().redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(35)).build()?,
+        peers: Default::default(),
         user, owner: env::var("OWNER_ID")?.parse()?, token: env::var("BOT_TOKEN")?,
         username: String::new(), wake: Arc::new(Notify::new()),
     };

@@ -25,7 +25,7 @@ async fn pipeline() -> Result<()> {
     let app = App {
         db:db.clone(),http:reqwest::Client::new(),user:Client::new(pool.handle),owner:42,
         token:"fixture".into(),username:"fixture".into(),wake:Arc::new(Notify::new()),
-        endpoint:Some(endpoint),
+        endpoint:Some(endpoint), peers:Default::default(),
     };
     let result = exercise(&app).await;
     db.drop().await?;

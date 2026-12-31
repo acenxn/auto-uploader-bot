@@ -92,10 +92,8 @@ pub fn render(template: &str, fields: &[(&str, &str)]) -> Result<String> {
 impl Config {
     pub fn read(doc: &Document, chat: i64) -> Result<Self> {
         let mut all = doc.get_document("global").cloned().unwrap_or_default();
-        if chat != 0 {
-            if let Ok(local) = doc.get_document(chat.to_string()) {
-                all.extend(local.clone());
-            }
+        if chat != 0 && let Ok(local) = doc.get_document(chat.to_string()) {
+            all.extend(local.clone());
         }
         Ok(bson::from_document(all)?)
     }
@@ -107,7 +105,10 @@ impl Config {
             ensure!(*id<0 && !self.dumps.contains(id));
         }
         for id in [self.files,self.backup] { ensure!(id<=0 && !self.dumps.contains(&id)); }
-        ensure!(regex::Regex::new(r"^/\w+(?:@\w+)?$")?.is_match(&self.command));
+        static COMMAND: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+            regex::Regex::new(r"^/\w+(?:@\w+)?$").unwrap()
+        });
+        ensure!(COMMAND.is_match(&self.command));
         for base in [&self.tmv,&self.tbl,&self.shortener] {
             if base.is_empty() { continue; }
             let u = reqwest::Url::parse(base)?;

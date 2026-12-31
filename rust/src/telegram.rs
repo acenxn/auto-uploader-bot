@@ -40,6 +40,10 @@ fn document_key(id: i64) -> String {
     URL_SAFE_NO_PAD.encode(bytes)
 }
 
+type PeerCache = std::collections::HashMap<i64,(PeerRef,std::time::Instant)>;
+#[derive(Clone, Default)]
+pub struct Peers(Arc<tokio::sync::Mutex<PeerCache>>);
+
 impl App {
     pub async fn api(&self, method: &str, data: Value) -> Result<Value> {
         let base = "https://api.telegram.org";
@@ -75,9 +79,15 @@ impl App {
     }
 
     async fn peer(&self, chat: i64) -> Result<PeerRef> {
+        let mut peers = self.peers.0.lock().await;
+        peers.retain(|_,(_,seen)| seen.elapsed()<Duration::from_secs(900));
+        if let Some((peer,_)) = peers.get(&chat) { return Ok(*peer); }
         let mut dialogs = self.user.iter_dialogs();
         while let Some(dialog) = dialogs.next().await? {
-            if dialog.peer_id().bot_api_dialog_id()==Some(chat) { return Ok(dialog.peer_ref()); }
+            if let Some(id) = dialog.peer_id().bot_api_dialog_id() {
+                peers.insert(id,(dialog.peer_ref(),std::time::Instant::now()));
+                if id==chat { return Ok(dialog.peer_ref()); }
+            }
         }
         bail!("Chat unavailable")
     }
