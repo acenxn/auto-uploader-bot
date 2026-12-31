@@ -3,6 +3,8 @@ mod controls;
 mod engine;
 mod release;
 mod telegram;
+#[cfg(test)]
+mod integration;
 
 use anyhow::{Context, Result, bail, ensure};
 use axum::{Router, http::StatusCode, routing::get};
@@ -21,6 +23,8 @@ struct App {
     http: reqwest::Client,
     user: grammers_client::Client,
     owner: i64,
+    #[cfg(test)]
+    endpoint: Option<String>,
     token: String,
     username: String,
     wake: Arc<Notify>,
@@ -128,6 +132,8 @@ async fn main() -> Result<()> {
     if login { return Ok(()); }
     let mongo = mongodb::Client::with_uri_str(env::var("DATABASE_URL")?).await?;
     let mut app = App {
+        #[cfg(test)]
+        endpoint: None,
         db: mongo.database(&env::var("DATABASE_NAME").unwrap_or_else(|_| "autoposter".into())),
         http: reqwest::Client::builder().redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(35)).build()?,

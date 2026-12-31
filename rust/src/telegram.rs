@@ -42,7 +42,10 @@ fn document_key(id: i64) -> String {
 
 impl App {
     pub async fn api(&self, method: &str, data: Value) -> Result<Value> {
-        let url = format!("https://api.telegram.org/bot{}/{method}",self.token);
+        let base = "https://api.telegram.org";
+        #[cfg(test)]
+        let base = self.endpoint.as_deref().unwrap_or(base);
+        let url = format!("{base}/bot{}/{method}",self.token);
         let response: Value = self.http.post(url).json(&data).send().await
             .map_err(reqwest::Error::without_url)?.json().await.map_err(reqwest::Error::without_url)?;
         if response["ok"]!=true {

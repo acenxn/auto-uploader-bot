@@ -10,10 +10,23 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:8
+        ports:
+          - 27017:27017
+    env:
+      CARGO_PROFILE_TEST_DEBUG: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
     defaults:
       run:
         working-directory: rust
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - run: cargo test --all-targets
+      - run: cargo test --bin autoposter -- --ignored
+        env:
+          TEST_MONGO: mongodb://127.0.0.1:27017
       - run: cargo clippy --all-targets
+      - run: cp .env.example .env && docker compose config --quiet
+      - run: docker build -t autoposter-rust:test .

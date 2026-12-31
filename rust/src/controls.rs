@@ -99,7 +99,7 @@ impl App {
         Ok(())
     }
 
-    async fn command(&self,uid:i64,text:&str) -> Result<()> {
+    pub(crate) async fn command(&self,uid:i64,text:&str) -> Result<()> {
         let (cmd,arg) = split(text);
         let cmd = cmd.split('@').next().unwrap_or("");
         if !permitted(uid,self.owner,cmd) { return Ok(()); }
